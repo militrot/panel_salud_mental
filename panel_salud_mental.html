@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="es" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel de Biomarcadores de Salud Mental - Dinámico</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #FDFBF7;
+            color: #4A4A4A;
+        }
+        :root {
+            --color-primary: #5A8F7B;
+            --color-secondary: #8DB596;
+            --color-accent: #A8D0E6;
+            --color-text-dark: #34495E;
+            --color-text-light: #4A4A4A;
+            --color-warning: #F39C12;
+            --color-protective: #2ECC71;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 500px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 350px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+                max-height: 400px;
+            }
+        }
+        .nav-link {
+            transition: color 0.3s, border-color 0.3s;
+            border-bottom: 2px solid transparent;
+        }
+        .nav-link:hover, .nav-link.active {
+            color: var(--color-primary);
+            border-bottom-color: var(--color-primary);
+        }
+        .card {
+            background-color: white;
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 15px -3px rgba(0,0,0,0.05);
+            padding: 1.5rem;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            height: 100%;
+        }
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px -5px rgba(0,0,0,0.1);
+        }
+        .section-title {
+            color: var(--color-text-dark);
+            border-bottom: 3px solid var(--color-primary);
+        }
+        .tag {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        .tag-vulnerability { background-color: #FADBD8; color: #C0392B; }
+        .tag-resilience { background-color: #D5F5E3; color: #239B56; }
+        .tag-neutral { background-color: #EAECEE; color: #566573; }
+        .loading-spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border-left-color: #5A8F7B;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+
+    <nav id="navbar" class="sticky top-0 bg-white/80 backdrop-blur-md z-50 shadow-sm">
+        <div class="container mx-auto px-4">
+            <div class="flex justify-between items-center py-4">
+                <div class="text-xl font-bold" style="color: var(--color-text-dark);">
+                    Perfil de Salud: <span id="current-user-name" style="color: var(--color-primary);"></span>
+                </div>
+                <div class="hidden md:flex space-x-8">
+                    <a href="#resumen" class="nav-link">Resumen</a>
+                    <a href="#genetica" class="nav-link">Genética</a>
+                    <a href="#microbioma" class="nav-link">Microbioma</a>
+                    <a href="#integracion" class="nav-link">Integración</a>
+                    <a href="#recomendaciones" class="nav-link">Recomendaciones</a>
+                </div>
+                <button id="mobile-menu-button" class="md:hidden text-2xl">☰</button>
+            </div>
+        </div>
+        <div id="mobile-menu" class="hidden md:hidden bg-white p-4">
+            <a href="#resumen" class="block py-2 nav-link">Resumen</a>
+            <a href="#genetica" class="block py-2 nav-link">Genética</a>
+            <a href="#microbioma" class="block py-2 nav-link">Microbioma</a>
+            <a href="#integracion" class="block py-2 nav-link">Integración</a>
+            <a href="#recomendaciones" class="block py-2 nav-link">Recomendaciones</a>
+        </div>
+    </nav>
+
+    <main class="container mx-auto p-4 md:p-8 space-y-20">
+
+        <section id="upload-section" class="mt-8 mb-12 text-center">
+            <h1 class="text-3xl md:text-4xl font-bold mb-4" style="color: var(--color-text-dark);">Cargar tu Reporte de Resultados</h1>
+            <p class="text-lg text-gray-600 max-w-2xl mx-auto mb-6">Por favor, sube tu reporte en formato PDF para visualizar tu perfil de bienestar mental personalizado.</p>
+            <div class="flex flex-col items-center justify-center space-y-4">
+                <input type="file" id="pdf-file-input" accept=".pdf" class="hidden">
+                <label for="pdf-file-input" class="bg-[#A8D0E6] text-white font-bold py-3 px-6 rounded-full shadow-lg hover:bg-[#8DB596] transition-colors duration-300 cursor-pointer">Seleccionar Archivo PDF</label>
+                <div id="file-name-display" class="text-sm text-gray-500">Ningún archivo seleccionado.</div>
+                <button id="load-report-btn" class="bg-gray-400 text-white font-bold py-3 px-6 rounded-full shadow-lg opacity-50 cursor-not-allowed transition-colors duration-300" disabled>Cargar Reporte</button>
+                <div id="loading-indicator" class="hidden mt-4">
+                    <div class="loading-spinner"></div>
+                </div>
+            </div>
+        </section>
+
+        <div id="report-content" class="hidden">
+            <section id="resumen">
+                <header class="text-center mb-12">
+                    <h1 class="text-4xl md:text-5xl font-bold mb-2" style="color: var(--color-text-dark);">Tu Panel de Bienestar Mental</h1>
+                    <p class="text-lg text-gray-600 max-w-3xl mx-auto">Un vistazo a los hallazgos más importantes de tu perfil genético y de microbioma, y cómo interactúan para dar forma a tu salud mental.</p>
+                </header>
+                <div id="resumen-cards" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                </div>
+            </section>
+
+            <section id="genetica">
+                <h2 class="text-3xl font-bold text-center mb-12 pb-4 section-title">Tu Mapa Genético: Vulnerabilidades y Fortalezas</h2>
+                <p class="text-center max-w-4xl mx-auto mb-12">Tu ADN establece las bases de tu neuroquímica. A continuación, exploramos cómo variantes genéticas específicas influyen en áreas clave de tu salud mental, desde la regulación del ánimo hasta la respuesta al estrés y la calidad del sueño. Este análisis te permite entender tus predisposiciones innatas.</p>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-stretch">
+                    <div class="card">
+                        <h3 class="text-xl font-bold text-center mb-4" style="color: var(--color-text-dark);">Perfil de Resiliencia y Riesgo Genético</h3>
+                        <p id="genetica-chart-text" class="text-sm text-center mb-4"></p>
+                        <div class="chart-container">
+                            <canvas id="geneticProfileChart"></canvas>
+                        </div>
+                    </div>
+                    <div id="genetica-details" class="card flex flex-col justify-center space-y-6">
+                    </div>
+                </div>
+            </section>
+
+            <section id="microbioma">
+                <h2 class="text-3xl font-bold text-center mb-12 pb-4 section-title">Tu Ecosistema Interior: El Eje Intestino-Cerebro</h2>
+                <p class="text-center max-w-4xl mx-auto mb-12">Tu intestino es hogar de billones de microorganismos que actúan como una "segunda fábrica" de compuestos que influyen directamente en tu cerebro. Analizamos la salud general de tu microbioma y su capacidad para producir metabolitos clave para el bienestar mental.</p>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <div id="microbioma-salud-general" class="card">
+                    </div>
+                    <div class="card">
+                        <h3 class="text-xl font-bold text-center mb-4" style="color: var(--color-text-dark);">Producción de Metabolitos Neuroactivos</h3>
+                        <p id="microbioma-chart-text" class="text-sm text-center mb-4"></p>
+                        <div class="chart-container" style="height: 300px;">
+                            <canvas id="metaboliteChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="integracion">
+                <h2 class="text-3xl font-bold text-center mb-12 pb-4 section-title">Integración Multi-Ómica: Conectando los Puntos</h2>
+                <p class="text-center max-w-4xl mx-auto mb-12">La salud mental emerge de la compleja interacción entre tu genética y tu microbioma. Algunos factores se potencian, mientras que otros se compensan. Comprender estas sinergias es clave para un enfoque de bienestar verdaderamente personalizado.</p>
+                <div id="integracion-cards" class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                </div>
+            </section>
+
+            <section id="recomendaciones">
+                <h2 class="text-3xl font-bold text-center mb-12 pb-4 section-title">Plan de Acción Personalizado</h2>
+                <p class="text-center max-w-4xl mx-auto mb-12">Basado en tu perfil único, estas son las áreas de mayor impacto para optimizar tu bienestar mental. Son recomendaciones estratégicas para potenciar tus fortalezas y mitigar tus vulnerabilidades.</p>
+                <div id="recomendaciones-cards" class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <footer class="text-center mt-16 py-8 border-t" style="border-color: var(--color-accent);">
+        <p class="text-xs text-gray-500">Esta aplicación es una interpretación visual e interactiva del "Informe Integral sobre Biomarcadores Genéticos y del Microbioma".</p>
+        <p class="text-xs text-gray-500">No sustituye el consejo médico profesional. Consulta siempre con un especialista de la salud.</p>
+    </footer>
+
+    <script>
+        const reportsData = {
+            milagros_trotta: {
+                name: 'Milagros Trotta',
+                resumen: [
+                    {emoji: '😟', title: 'Predisposición a la Ansiedad', text: 'Múltiples variantes genéticas (COMT, FKBP5, SLC6A4) indican una mayor tendencia a la preocupación y la ansiedad.', tag: 'Vulnerabilidad Genética'},
+                    {emoji: '🛡️', title: 'Salud Intestinal Protectora', text: 'Tu microbioma muestra una buena diversidad y una barrera intestinal fuerte, factores que actúan como un escudo contra la inflamación.', tag: 'Fortaleza del Microbioma'},
+                    {emoji: '💡', title: 'Resiliencia Cognitiva', text: 'Tu genética (BDNF, COMT) te dota de una buena neuroplasticidad y capacidad de concentración, fortalezas clave para la función cerebral.', tag: 'Fortaleza Genética'},
+                    {emoji: '😴', title: 'Sueño Ligero y Corto', text: 'Tu perfil genético sugiere que, aunque concilias el sueño fácilmente, su calidad y duración son subóptimas.', tag: 'Vulnerabilidad Genética'},
+                    {emoji: '💊', title: 'Vulnerabilidad Nutricional', text: 'Existe una predisposición a niveles bajos de Vitamina D y una baja capacidad antioxidante, junto a una producción microbiana subóptima de Vitaminas B.', tag: 'Vulnerabilidad Combinada'},
+                    {emoji: '⚖️', title: 'Ánimo Estable', text: 'A pesar de la ansiedad, tu genética (MAO-A/B) te protege contra cambios de humor extremos o labilidad emocional.', tag: 'Fortaleza Genética'},
+                ],
+                genetica: {
+                    chartText: 'Este gráfico resume tus predisposiciones genéticas clave. Una puntuación más alta indica una mayor resiliencia o una función más óptima. Destaca tu fortaleza en neuroplasticidad (BDNF) y una vulnerabilidad significativa en la capacidad antioxidante y el metabolismo de la Vitamina D.',
+                    chartData: {
+                        labels: ['Neuroplasticidad (BDNF)', 'Metilación (MTHFR)', 'Capacidad Antioxidante', 'Respuesta al Estrés (FKBP5)', 'Metabolismo Vit. D'],
+                        data: [3, 2, 1, 1, 1],
+                    },
+                    details: [
+                        {title: 'Fenotipo "Preocupado"', tag: 'Vulnerabilidad', text: 'Tus genes <strong>COMT, OXTR, y FKBP5</strong> se combinan para crear una mayor sensibilidad al estrés y una tendencia a la preocupación.'},
+                        {title: 'Metabolismo de Serotonina', tag: 'Mixto', text: 'Tu transportador de serotonina (<strong>SLC6A4</strong>) es menos eficiente (propenso a la ansiedad), pero tus enzimas (<strong>MAO-A/B</strong>) que la degradan son muy eficientes, lo que te protege de la labilidad emocional.'},
+                        {title: 'Calidad del Sueño', tag: 'Vulnerabilidad', text: 'Predisposición a un sueño ligero (<strong>ADA</strong>) y de corta duración (<strong>GRIA3</strong>), comprometiendo el descanso reparador.'},
+                        {title: 'Metabolismo de Nutrientes', tag: 'Vulnerabilidad', text: 'Metilación intermedia (<strong>MTHFR</strong>) y baja capacidad antioxidante (<strong>PON1/GPX</strong>) crean un riesgo bioquímico para la salud mental.'},
+                    ]
+                },
+                microbioma: {
+                    saludGeneral: [
+                        {label: 'Diversidad Microbiana', value: 'Buena', color: 'protective'},
+                        {label: 'Riqueza Microbiana', value: 'Muy Buena', color: 'protective'},
+                        {label: 'Barrera Intestinal', value: 'Baja Predisposición a Daño', color: 'protective'},
+                        {label: 'Producción de LPS (Inflamación)', value: 'Promedio', color: 'neutral'},
+                    ],
+                    chartText: 'Aquí se muestra la capacidad de tu microbioma para producir compuestos vitales. Se observa una producción subóptima de vitaminas B, una vulnerabilidad clave para la función neurológica.',
+                    chartData: {
+                        labels: ['AGCC (Butirato)', 'Vitaminas B (B1, B9, B12)', 'Aminoácidos (BCAA)'],
+                        data: [2, 1, 1],
+                        colors: ['rgb(141, 181, 150)', 'rgb(243, 156, 18)', 'rgb(243, 156, 18)'],
+                    },
+                },
+                integracion: [
+                    {title: 'Ansiedad y Estrés: Un Tira y Afloja', borderColor: 'warning', text: 'Tu perfil muestra una fascinante dinámica de contrapeso. Tu genética te predispone a la ansiedad, pero tu microbioma saludable actúa como un potente amortiguador.', vulnerability: 'Fuerte predisposición a la preocupación y ansiedad (COMT, FKBP5, etc.).', resilience: 'Buena diversidad, producción de AGCC y barrera fuerte, que reducen la inflamación y el estrés.', conclusion: 'Tu salud intestinal es tu principal aliada para gestionar tu predisposición genética a la ansiedad. Potenciarla es clave.'},
+                    {title: 'Calidad del Sueño: Doble Impacto', borderColor: 'warning', text: 'Tanto tu genética como tu microbioma apuntan a una vulnerabilidad en la calidad del descanso, creando un efecto sinérgico negativo.', vulnerability: 'Predisposición a un sueño ligero (ADA) y de corta duración (GRIA3).', resilience: 'Baja producción de Vitaminas B (B1, B9, B12), esenciales para la regulación del sueño.', conclusion: 'Esta doble vulnerabilidad hace que el apoyo nutricional (Vitaminas B) y la higiene del sueño sean áreas de máxima prioridad.'},
+                    {title: 'Función Cognitiva: Sinergia Protectora', borderColor: 'protective', text: 'Tus perfiles genético y de microbioma se alinean para crear una base sólida para la resiliencia y el rendimiento cognitivo.', vulnerability: 'Ventaja en neuroplasticidad y concentración (BDNF, COMT).', resilience: 'Producción de AGCC y barrera fuerte que protegen al cerebro de la inflamación.', conclusion: 'Tienes una base excelente para la salud cerebral. Mantener un estilo de vida antiinflamatorio capitalizará esta fortaleza.'},
+                    {title: 'Vulnerabilidad Metabólica', borderColor: 'warning', text: 'Múltiples factores genéticos convergen en una vulnerabilidad sistémica hacia la inflamación y el estrés oxidativo.', vulnerability: 'Tendencia a baja Vitamina D, baja capacidad antioxidante y metilación intermedia.', resilience: 'Producción promedio de LPS (pro-inflamatorios), lo que no agrava el problema.', conclusion: 'Tu genética te hace más susceptible al daño por inflamación. El apoyo nutricional (Vitamina D, antioxidantes) es fundamental como medida preventiva.'},
+                ],
+                recomendaciones: [
+                    {emoji: '🥗', title: 'Nutrición y Suplementación', list: ['<strong>Prioridad Alta:</strong> Considerar suplementación de <strong>Vitamina D</strong> y <strong>Vitaminas del complejo B</strong> (especialmente B1, B9, B12) para compensar las bajas predisposiciones genéticas y del microbioma.', 'Aumentar la ingesta de alimentos ricos en <strong>antioxidantes</strong> (bayas, verduras de hoja verde, té verde) para contrarrestar la baja capacidad antioxidante genética.', 'Asegurar una ingesta adecuada de <strong>fibra prebiótica</strong> (cebolla, ajo, plátano verde, avena) para alimentar a las bacterias beneficiosas y mantener la producción de AGCC.', 'Monitorear la ingesta de <strong>Zinc</strong>, especialmente con el paso del tiempo.']},
+                    {emoji: '🧘', title: 'Manejo del Estrés y Sueño', list: ['<strong>Prioridad Alta:</strong> Implementar una <strong>rutina de higiene del sueño</strong> estricta para mejorar la calidad y profundidad del descanso, contrarrestando la genética de "sueño ligero".', 'Practicar técnicas de manejo del estrés como la <strong>meditación de atención plena (mindfulness)</strong> o el yoga para gestionar la predisposición a la ansiedad.', 'Limitar la cafeína por la tarde, a pesar de la baja sensibilidad genética, para no enmascarar la deuda de sueño.']},
+                    {emoji: '👟', title: 'Estilo de Vida', list: ['Mantener una <strong>actividad física regular</strong>, que ha demostrado mejorar tanto la salud del microbioma como la neuroplasticidad (BDNF).', 'Priorizar un <strong>estilo de vida antiinflamatorio</strong> general para proteger la función cerebral a largo plazo, capitalizando la fortaleza de la barrera intestinal.', 'Considerar la incorporación de <strong>alimentos fermentados</strong> (kéfir, yogur, chucrut) para seguir apoyando la diversidad del microbioma.']},
+                ]
+            },
+            usuario_ejemplo: {
+                name: 'Usuario Ejemplo',
+                resumen: [
+                    {emoji: '😴', title: 'Sueño de Alta Calidad', text: 'Tu perfil genético sugiere un patrón de sueño largo y reparador, con alta producción de melatonina y baja sensibilidad a la cafeína.', tag: 'Fortaleza Genética'},
+                    {emoji: '🧠', title: 'Metilación Óptima', text: 'Tu genética indica un proceso de metilación muy eficiente (MTHFR), crucial para la síntesis de neurotransmisores y el bienestar mental.', tag: 'Fortaleza Genética'},
+                    {emoji: '🦠', title: 'Vulnerabilidad Intestinal', text: 'Tu microbioma muestra baja diversidad y producción subóptima de AGCC, lo que podría aumentar la inflamación sistémica.', tag: 'Vulnerabilidad del Microbioma'},
+                    {emoji: '😔', title: 'Predisposición al Desánimo', text: 'Variantes genéticas en SLC6A4 y HTR1A indican una menor disponibilidad de serotonina, vinculada a un mayor riesgo de desánimo.', tag: 'Vulnerabilidad Genética'},
+                    {emoji: '💪', title: 'Metabolismo Nutricional Favorable', text: 'Buena absorción de Vitamina D, zinc y antioxidantes, compensando posibles vulnerabilidades metabólicas.', tag: 'Fortaleza Genética'},
+                    {emoji: '☕', title: 'Vulnerabilidad a la Cafeína', text: 'Tu genética indica una alta sensibilidad a la cafeína, que podría afectar negativamente la calidad de tu sueño.', tag: 'Vulnerabilidad Genética'},
+                ],
+                genetica: {
+                    chartText: 'Este gráfico resume tus predisposiciones genéticas clave. Una puntuación más alta indica una mayor resiliencia o una función más óptima. Destaca tu fortaleza en metilación (MTHFR) y una vulnerabilidad en la respuesta al estrés.',
+                    chartData: {
+                        labels: ['Neuroplasticidad (BDNF)', 'Metilación (MTHFR)', 'Capacidad Antioxidante', 'Respuesta al Estrés (FKBP5)', 'Metabolismo Vit. D'],
+                        data: [2, 3, 2, 3, 3],
+                    },
+                    details: [
+                        {title: 'Metabolismo de Serotonina', tag: 'Vulnerabilidad', text: 'Tu transportador de serotonina (<strong>SLC6A4</strong>) es menos eficiente (propenso al desánimo) y tus enzimas (<strong>MAO-A/B</strong>) son de actividad normal, lo que te protege de la labilidad emocional.'},
+                        {title: 'Fenotipo "Impulsivo"', tag: 'Mixto', text: 'Tus genes <strong>DRD4 y COMT</strong> indican un sistema dopaminérgico activo, que se relaciona con un mayor impulso y búsqueda de novedad.'},
+                        {title: 'Calidad del Sueño', tag: 'Fortaleza', text: 'Predisposición a un sueño largo y reparador (<strong>ADA</strong>), sin dificultad para conciliar el sueño.'},
+                        {title: 'Metabolismo de Nutrientes', tag: 'Fortaleza', text: 'Metilación óptima (<strong>MTHFR</strong>) y buena capacidad antioxidante (<strong>PON1/GPX</strong>) crean una base bioquímica fuerte.'},
+                    ]
+                },
+                microbioma: {
+                    saludGeneral: [
+                        {label: 'Diversidad Microbiana', value: 'Baja', color: 'warning'},
+                        {label: 'Riqueza Microbiana', value: 'Promedio', color: 'neutral'},
+                        {label: 'Barrera Intestinal', value: 'Promedio', color: 'neutral'},
+                        {label: 'Producción de LPS (Inflamación)', value: 'Alta', color: 'warning'},
+                    ],
+                    chartText: 'Aquí se muestra la capacidad de tu microbioma para producir compuestos vitales. Se observa una producción subóptima de AGCC y Vitaminas B, una vulnerabilidad clave para la salud intestinal y cerebral.',
+                    chartData: {
+                        labels: ['AGCC (Butirato)', 'Vitaminas B (B1, B9, B12)', 'Aminoácidos (BCAA)'],
+                        data: [1, 1, 2],
+                        colors: ['rgb(243, 156, 18)', 'rgb(243, 156, 18)', 'rgb(141, 181, 150)'],
+                    },
+                },
+                integracion: [
+                    {title: 'Ánimo y Desánimo: Un Riesgo Latente', borderColor: 'warning', text: 'Tu perfil muestra una predisposición genética al desánimo, agravada por un microbioma que podría estar contribuyendo a la inflamación sistémica.', vulnerability: 'Predisposición genética a la depresión y desánimo (SLC6A4, HTR1A).', resilience: 'Baja diversidad intestinal y producción subóptima de AGCC, que pueden aumentar la inflamación y afectar el estado de ánimo.', conclusion: 'Tanto la genética como el microbioma apuntan a un riesgo latente. Las intervenciones deben enfocarse en el apoyo nutricional y el equilibrio del microbioma.'},
+                    {title: 'Sueño: De la Fortaleza a la Vulnerabilidad', borderColor: 'protective', text: 'Tu genética te dota de un sueño de calidad, pero la baja tolerancia a la cafeína podría comprometerlo.', vulnerability: 'Tu genética (ADORA2A) te hace muy sensible a los efectos de la cafeína.', resilience: 'Predisposición genética a un sueño largo y reparador.', conclusion: 'Aunque tienes una fortaleza genética, la cafeína es un factor de riesgo para tu calidad de sueño. Limitar su consumo es clave.'},
+                    {title: 'Vulnerabilidad Inflamatoria', borderColor: 'warning', text: 'Múltiples factores genéticos y del microbioma convergen en una predisposición a la inflamación y el estrés oxidativo.', vulnerability: 'Genética con metilación óptima pero microbioma con alta producción de LPS y baja diversidad.', resilience: 'Genética con metilación óptima pero microbioma con alta producción de LPS y baja diversidad.', conclusion: 'Tu microbioma parece ser un factor de riesgo para la inflamación. El enfoque debe ser modular la dieta para reducir LPS y aumentar AGCC.'},
+                    {title: 'Resiliencia Cognitiva', borderColor: 'protective', text: 'Tienes una base excelente para la salud cerebral, pero factores de estilo de vida son clave para mantenerla.', vulnerability: 'Metabolismo dopaminérgico activo (COMT, DRD4) que puede llevar a la impulsividad.', resilience: 'Alta capacidad antioxidante genética y metilación óptima.', conclusion: 'Tu genética te dota de grandes fortalezas. El desafío es gestionar un estilo de vida que no exacerbe un posible fenotipo impulsivo.'},
+                ],
+                recomendaciones: [
+                    {emoji: '🥗', title: 'Nutrición y Suplementación', list: ['<strong>Prioridad Alta:</strong> Considerar el uso de probióticos específicos (p.ej., <i>Lactobacillus</i> y <i>Bifidobacterium</i>) para mejorar la diversidad y la producción de AGCC en tu microbioma.', 'Aumentar la ingesta de alimentos ricos en <strong>fibra prebiótica</strong> (raíz de achicoria, cebolla, ajo, espárragos) para nutrir las bacterias beneficiosas.', 'Reducir el consumo de alimentos ricos en grasas saturadas, que pueden contribuir a la producción de LPS pro-inflamatorios.']},
+                    {emoji: '🧘', title: 'Manejo del Estrés y Sueño', list: ['<strong>Prioridad Alta:</strong> Limitar estrictamente el consumo de cafeína, especialmente por la tarde, dada tu alta sensibilidad genética.', 'Priorizar una <strong>rutina de sueño</strong> para maximizar tu fortaleza genética de descanso reparador.', 'Practicar técnicas de <strong>relajación</strong> para gestionar el sistema de recompensa dopaminérgico.']},
+                    {emoji: '👟', title: 'Estilo de Vida', list: ['Priorizar una <strong>dieta antiinflamatoria</strong> para contrarrestar la vulnerabilidad del microbioma.', 'Fomentar la <strong>actividad física regular</strong>, que ha demostrado modular positivamente el microbioma.', 'Mantener un <strong>entorno social</strong> de apoyo, que puede actuar como un factor protector para el estado de ánimo.']},
+                ]
+            }
+        };
+
+        let geneticProfileChart, metaboliteChart;
+        let currentReportData;
+
+        const wrapLabel = (label, maxLength = 16) => {
+            if (label.length <= maxLength) return label;
+            const words = label.split(' ');
+            let lines = [];
+            let currentLine = '';
+            words.forEach(word => {
+                if ((currentLine + ' ' + word).trim().length > maxLength) {
+                    lines.push(currentLine.trim());
+                    currentLine = word;
+                } else {
+                    currentLine = (currentLine + ' ' + word).trim();
+                }
+            });
+            if (currentLine) lines.push(currentLine);
+            return lines;
+        };
+
+        const tooltipTitleCallback = (tooltipItems) => {
+            const item = tooltipItems[0];
+            let label = item.chart.data.labels[item.dataIndex];
+            return Array.isArray(label) ? label.join(' ') : label;
+        };
+
+        const sharedChartOptions = {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: { title: tooltipTitleCallback },
+                    backgroundColor: 'rgba(52, 73, 94, 0.9)',
+                    titleFont: { size: 14, weight: 'bold', family: 'Inter' },
+                    bodyFont: { size: 12, family: 'Inter' },
+                    padding: 12,
+                    cornerRadius: 5,
+                    displayColors: false,
+                }
+            }
+        };
+
+        const createChart = (ctx, type, data, options) => {
+            return new Chart(ctx, { type, data, options });
+        };
+        
+        const updateGeneticProfileChart = (data) => {
+            const chartData = {
+                labels: data.labels.map(label => wrapLabel(label)),
+                datasets: [{
+                    label: 'Puntuación de Resiliencia',
+                    data: data.data,
+                    backgroundColor: 'rgba(90, 143, 123, 0.2)',
+                    borderColor: 'rgb(90, 143, 123)',
+                    pointBackgroundColor: 'rgb(90, 143, 123)',
+                    pointBorderColor: '#fff',
+                    pointHoverBackgroundColor: '#fff',
+                    pointHoverBorderColor: 'rgb(90, 143, 123)'
+                }]
+            };
+
+            if (geneticProfileChart) {
+                geneticProfileChart.data = chartData;
+                geneticProfileChart.update();
+            } else {
+                const ctx = document.getElementById('geneticProfileChart').getContext('2d');
+                geneticProfileChart = createChart(ctx, 'radar', chartData, {
+                    ...sharedChartOptions,
+                    scales: {
+                        r: {
+                            angleLines: { color: 'rgba(0, 0, 0, 0.1)' },
+                            grid: { color: 'rgba(0, 0, 0, 0.1)' },
+                            pointLabels: { font: { size: 11, family: 'Inter' }, color: '#4A4A4A' },
+                            suggestedMin: 0,
+                            suggestedMax: 3,
+                            ticks: {
+                                stepSize: 1,
+                                display: false
+                            }
+                        }
+                    },
+                    plugins: { ...sharedChartOptions.plugins, legend: { display: false } }
+                });
+            }
+        };
+
+        const updateMetaboliteChart = (data) => {
+            const chartData = {
+                labels: data.labels.map(label => wrapLabel(label)),
+                datasets: [{
+                    label: 'Capacidad de Producción',
+                    data: data.data,
+                    backgroundColor: data.colors,
+                    borderRadius: 5,
+                }]
+            };
+
+            if (metaboliteChart) {
+                metaboliteChart.data = chartData;
+                metaboliteChart.update();
+            } else {
+                const ctx = document.getElementById('metaboliteChart').getContext('2d');
+                metaboliteChart = createChart(ctx, 'bar', chartData, {
+                    ...sharedChartOptions,
+                    indexAxis: 'y',
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            max: 3,
+                            ticks: {
+                                stepSize: 1,
+                                callback: function(value) {
+                                    if (value === 1) return 'Bajo';
+                                    if (value === 2) return 'Promedio';
+                                    if (value === 3) return 'Alto';
+                                    return '';
+                                }
+                            },
+                            grid: { display: false }
+                        },
+                        y: { grid: { display: false } }
+                    },
+                    plugins: { ...sharedChartOptions.plugins, legend: { display: false } }
+                });
+            }
+        };
+
+        const renderCards = (containerId, items, type) => {
+            const container = document.getElementById(containerId);
+            container.innerHTML = '';
+            let html = '';
+            if (type === 'resumen') {
+                items.forEach(item => {
+                    html += `
+                        <div class="card text-center">
+                            <div class="text-5xl mb-3">${item.emoji}</div>
+                            <h3 class="text-xl font-bold mb-2" style="color: var(--color-text-dark);">${item.title}</h3>
+                            <p class="text-sm text-gray-600 mb-4">${item.text}</p>
+                            <span class="tag tag-${item.tag.includes('Vulnerabilidad') ? 'vulnerability' : item.tag.includes('Fortaleza') ? 'resilience' : 'neutral'}">${item.tag}</span>
+                        </div>
+                    `;
+                });
+            } else if (type === 'genetica-details') {
+                items.forEach(item => {
+                    html += `
+                        <div class="space-y-4">
+                            <div>
+                                <p class="font-semibold">${item.title}: <span class="tag tag-${item.tag.includes('Vulnerabilidad') ? 'vulnerability' : item.tag.includes('Fortaleza') ? 'resilience' : 'neutral'}">${item.tag}</span></p>
+                                <p class="text-sm">${item.text}</p>
+                            </div>
+                        </div>
+                    `;
+                });
+            } else if (type === 'microbioma-salud-general') {
+                html = `
+                    <h3 class="text-xl font-bold text-center mb-4" style="color: var(--color-text-dark);">Salud General del Microbioma</h3>
+                    <p class="text-sm text-center mb-4">Tus indicadores de salud intestinal general son muy positivos, lo que constituye una base sólida y un factor protector clave para tu bienestar mental.</p>
+                    <div class="space-y-3">
+                        ${items.map(i => `<div class="flex justify-between items-center p-3 bg-${i.color === 'protective' ? 'green-50' : i.color === 'warning' ? 'yellow-50' : 'gray-100'} rounded-lg"><span>${i.label}</span><span class="font-bold" style="color:var(--color-${i.color})">${i.value}</span></div>`).join('')}
+                    </div>
+                `;
+            } else if (type === 'integracion') {
+                items.forEach(item => {
+                    html += `
+                        <div class="card border-l-4" style="border-color: var(--color-${item.borderColor});">
+                            <h3 class="text-xl font-bold mb-2" style="color: var(--color-text-dark);">${item.title}</h3>
+                            <p class="text-sm mb-4">${item.text}</p>
+                            <div class="space-y-3">
+                                <p class="text-sm"><strong class="text-red-600">Vulnerabilidad Genética 🧬:</strong> ${item.vulnerability}</p>
+                                <p class="text-sm"><strong class="text-green-600">Fortaleza del Microbioma 🦠:</strong> ${item.resilience}</p>
+                                <p class="mt-3 p-3 bg-gray-50 rounded-lg text-sm font-semibold"><strong>Conclusión:</strong> ${item.conclusion}</p>
+                            </div>
+                        </div>
+                    `;
+                });
+            } else if (type === 'recomendaciones') {
+                items.forEach(item => {
+                    html += `
+                        <div class="card">
+                            <div class="text-4xl mb-4">${item.emoji}</div>
+                            <h3 class="text-xl font-bold mb-2" style="color: var(--color-primary);">${item.title}</h3>
+                            <ul class="space-y-2 text-sm list-disc list-inside">
+                                ${item.list.map(li => `<li>${li}</li>`).join('')}
+                            </ul>
+                        </div>
+                    `;
+                });
+            }
+            container.innerHTML = html;
+        };
+
+        const loadReport = (reportId) => {
+            currentReportData = reportsData[reportId];
+            document.getElementById('current-user-name').textContent = currentReportData.name;
+            document.getElementById('report-content').classList.remove('hidden');
+            
+            renderCards('resumen-cards', currentReportData.resumen, 'resumen');
+            document.getElementById('genetica-chart-text').textContent = currentReportData.genetica.chartText;
+            updateGeneticProfileChart(currentReportData.genetica.chartData);
+            renderCards('genetica-details', currentReportData.genetica.details, 'genetica-details');
+            renderCards('microbioma-salud-general', currentReportData.microbioma.saludGeneral, 'microbioma-salud-general');
+            document.getElementById('microbioma-chart-text').textContent = currentReportData.microbioma.chartText;
+            updateMetaboliteChart(currentReportData.microbioma.chartData);
+            renderCards('integracion-cards', currentReportData.integracion, 'integracion');
+            renderCards('recomendaciones-cards', currentReportData.recomendaciones, 'recomendaciones');
+        };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const mobileMenuButton = document.getElementById('mobile-menu-button');
+            const mobileMenu = document.getElementById('mobile-menu');
+            const navLinks = document.querySelectorAll('.nav-link');
+            
+            const fileInput = document.getElementById('pdf-file-input');
+            const fileNameDisplay = document.getElementById('file-name-display');
+            const loadReportBtn = document.getElementById('load-report-btn');
+            const loadingIndicator = document.getElementById('loading-indicator');
+
+            mobileMenuButton.addEventListener('click', () => {
+                mobileMenu.classList.toggle('hidden');
+            });
+            
+            navLinks.forEach(link => {
+                link.addEventListener('click', () => {
+                    mobileMenu.classList.add('hidden');
+                });
+            });
+
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        document.querySelectorAll('.nav-link').forEach(link => {
+                            link.classList.remove('active');
+                            if (link.getAttribute('href').substring(1) === entry.target.id) {
+                                link.classList.add('active');
+                            }
+                        });
+                    }
+                });
+            }, { rootMargin: '-30% 0px -70% 0px' });
+
+            document.querySelectorAll('section').forEach(section => {
+                observer.observe(section);
+            });
+
+            fileInput.addEventListener('change', (event) => {
+                if (event.target.files.length > 0) {
+                    fileNameDisplay.textContent = event.target.files[0].name;
+                    loadReportBtn.classList.remove('bg-gray-400', 'opacity-50', 'cursor-not-allowed');
+                    loadReportBtn.classList.add('bg-[#A8D0E6]', 'hover:bg-[#8DB596]');
+                    loadReportBtn.disabled = false;
+                } else {
+                    fileNameDisplay.textContent = 'Ningún archivo seleccionado.';
+                    loadReportBtn.classList.add('bg-gray-400', 'opacity-50', 'cursor-not-allowed');
+                    loadReportBtn.classList.remove('bg-[#A8D0E6]', 'hover:bg-[#8DB596]');
+                    loadReportBtn.disabled = true;
+                }
+            });
+
+            loadReportBtn.addEventListener('click', () => {
+                const fileName = fileInput.files[0]?.name || '';
+                const reportId = fileName.toLowerCase().includes('trotta') ? 'milagros_trotta' : 'usuario_ejemplo';
+
+                loadingIndicator.classList.remove('hidden');
+                document.getElementById('report-content').classList.add('hidden');
+
+                setTimeout(() => {
+                    loadingIndicator.classList.add('hidden');
+                    loadReport(reportId);
+                }, 2000);
+            });
+
+            document.getElementById('current-user-name').textContent = 'Bienvenido/a';
+        });
+    </script>
+</body>
+</html>
